@@ -1,0 +1,60 @@
+# Sentinela 2.0: Ollama + Open WebUI + servidor de ferramentas (Zabbix, GLPI, diagnóstico).
+# Uso: cp .env.example .env  (preencha)  &&  docker compose up -d
+# Lab opcional com Zabbix e GLPI de teste: docker compose -f compose.yaml -f lab/compose.lab.yaml up -d
+
+name: sentinela
+
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    networks: [interna]
+    # GPU NVIDIA (opcional): descomente e instale o NVIDIA Container Toolkit.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:${OPEN_WEBUI_TAG:-main}
+    restart: unless-stopped
+    depends_on: [ollama, sentinela]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?defina WEBUI_SECRET_KEY no .env}
+      ENABLE_SIGNUP: "false"
+      DEFAULT_USER_ROLE: pending
+    volumes:
+      - open-webui:/app/backend/data
+    ports:
+      - "${OPEN_WEBUI_BIND:-127.0.0.1}:${OPEN_WEBUI_PORT:-3000}:8080"
+    networks: [interna]
+
+  sentinela:
+    build: ./sentinela
+    image: sentinela:2.0.0
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - sentinela:/data
+    # O Open WebUI fala com a Sentinela pela rede interna (http://sentinela:8000).
+    # Não há porta publicada no host de propósito.
+    networks: [interna, saida]
+    sysctls:
+      net.ipv4.ping_group_range: "0 2147483647"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  interna: {}
+  # Rede com saída, para alcançar Zabbix, GLPI e os alvos de diagnóstico.
+  saida: {}
+
+volumes:
+  ollama: {}
+  open-webui: {}
+  sentinela: {}
