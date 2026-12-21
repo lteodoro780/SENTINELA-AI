@@ -16,8 +16,8 @@ jobs:
       run:
         working-directory: sentinela
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
@@ -28,7 +28,7 @@ jobs:
   imagem-e-compose:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Validar Compose (base e laboratório)
         run: |
           cp .env.example .env
@@ -39,11 +39,11 @@ jobs:
         run: docker build -t sentinela:ci sentinela
       - name: Testar contêiner endurecido
         run: |
-          docker run -d --name s -e SENTINELA_API_KEY=ci -e SENTINELA_ALVOS_PERMITIDOS=127.0.0.0/8 \
+          docker run -d --name sentinela-ci -e SENTINELA_API_KEY=ci -e SENTINELA_ALVOS_PERMITIDOS=127.0.0.0/8 \
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
             --sysctl net.ipv4.ping_group_range="0 2147483647" sentinela:ci
-          for i in $(seq 1 20); do docker exec s python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/saude')" && break; sleep 1; done
-          docker exec s python - <<'PY'
+          for i in $(seq 1 20); do docker exec sentinela-ci python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/saude')" && break; sleep 1; done
+          docker exec sentinela-ci python - <<'PY'
           import json, urllib.request
           h = {"Authorization": "Bearer ci"}
           r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/diagnostico/ping?alvo=127.0.0.1", headers=h))
@@ -51,12 +51,12 @@ jobs:
           print(dados)
           assert dados["respondeu"] is True, dados
           PY
-          docker logs s
+          docker logs sentinela-ci
 
   segredos:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: gitleaks

@@ -31,7 +31,7 @@ def test_lista_vazia_nega_tudo():
 
 
 def test_nome_resolvido_para_rede_permitida():
-    assert "127.0.0.1" in resolver(ListaAlvos("127.0.0.0/8"), "localhost")[1]
+    assert "127.0.0.1" in resolver(ListaAlvos("127.0.0.0/8,::1/128"), "localhost")[1]
 
 
 def test_porta_fechada_e_aberta():
