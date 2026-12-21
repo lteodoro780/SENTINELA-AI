@@ -47,7 +47,7 @@ jobs:
             sleep 1
           done
           docker ps --filter name=sentinela-ci --filter status=running -q | grep -q . || { docker logs sentinela-ci; exit 1; }
-          docker exec sentinela-ci python - <<'PY'
+          docker exec -i sentinela-ci python - <<'PY'
           import json, urllib.request
           h = {"Authorization": "Bearer ci"}
           r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/diagnostico/ping?alvo=127.0.0.1", headers=h))
