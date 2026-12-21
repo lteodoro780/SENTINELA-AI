@@ -20,20 +20,36 @@ O Open WebUI aceita ferramentas escritas em Python que rodam dentro dele. Prefer
 
 ## Fluxo de uma pergunta
 
-1. O usuário pergunta no Open WebUI.
-2. O modelo decide chamar uma ferramenta (por exemplo `zabbix_status_host`) com argumentos.
-3. O Open WebUI faz a requisição HTTP à Sentinela com o token Bearer.
-4. A Sentinela consulta o Zabbix ou o GLPI, normaliza a resposta (severidades, status e datas em texto)
-   e registra a chamada na auditoria.
-5. O modelo recebe o JSON e escreve a resposta.
+```mermaid
+sequenceDiagram
+    actor A as Analista
+    participant W as Open WebUI
+    participant O as Ollama
+    participant S as Sentinela
+    participant Z as Zabbix
+    A->>W: "Como está o srv-arquivos?"
+    W->>O: pergunta + lista de ferramentas
+    O-->>W: chamar zabbix_status_host(nome="srv-arquivos")
+    W->>S: GET /zabbix/hosts/srv-arquivos (Bearer)
+    S->>Z: host.get + trigger.get
+    Z-->>S: JSON bruto
+    S-->>W: interfaces, grupos e problemas em português
+    Note right of S: chamada registrada na auditoria
+    W->>O: resultado da ferramenta
+    O-->>A: resposta final
+```
 
 ## Fluxo de escrita (confirmação)
 
-```
-modelo ──glpi_criar_chamado──► Sentinela   (nada é criado)
-       ◄── {status: aguardando_confirmacao, codigo: "482913", acao: "Abrir chamado ..."}
-modelo ──"Posso abrir o chamado X?"──► usuário
-usuário ──"sim"──► modelo ──confirmar_acao(482913)──► Sentinela ──► GLPI
+```mermaid
+stateDiagram-v2
+    [*] --> Proposta: ferramenta de escrita
+    Proposta --> Executada: confirmar_acao depois do "sim"
+    Proposta --> Descartada: cancelar_acao
+    Proposta --> Expirada: passou do prazo
+    Executada --> [*]
+    Descartada --> [*]
+    Expirada --> [*]
 ```
 
 O código é guardado só na memória do processo, vale uma vez e expira em `SENTINELA_CONFIRMACAO_TTL_S`.
