@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # ping para a ferramenta de diagnóstico; nada mais do sistema.
 RUN apt-get update \
